@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>精酿啤酒管理工具</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#1a1a2e;--surface:#16213e;--card:#0f3460;--accent:#e94560;--gold:#f5c518;--text:#eee;--muted:#aaa;--ok:#4ecca3;--warn:#ff6b6b;--border:#2a3a5e}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:var(--surface);padding:1rem 2rem;display:flex;align-items:center;gap:1rem;border-bottom:2px solid var(--accent)}
+header h1{font-size:1.5rem;color:var(--gold)}
+header span{color:var(--muted);font-size:.85rem}
+nav{display:flex;gap:.5rem;flex-wrap:wrap;padding:1rem 2rem;background:var(--surface);border-bottom:1px solid var(--border)}
+nav button{padding:.5rem 1.2rem;border:none;border-radius:6px;background:var(--card);color:var(--text);cursor:pointer;font-size:.9rem;transition:all .2s}
+nav button:hover,nav button.active{background:var(--accent);color:#fff}
+main{max-width:1100px;margin:1.5rem auto;padding:0 1.5rem}
+.section{display:none}
+.section.visible{display:block}
+h2{color:var(--gold);margin-bottom:1rem;font-size:1.3rem}
+table{width:100%;border-collapse:collapse;margin-bottom:1.5rem}
+th,td{padding:.6rem .8rem;text-align:left;border-bottom:1px solid var(--border);font-size:.88rem}
+th{color:var(--gold);background:var(--card);position:sticky;top:0}
+tr:hover{background:rgba(233,69,96,.08)}
+.badge{display:inline-block;padding:.15rem .5rem;border-radius:10px;font-size:.75rem;font-weight:600}
+.badge-ok{background:rgba(78,204,163,.2);color:var(--ok)}
+.badge-warn{background:rgba(255,107,107,.2);color:var(--warn)}
+.badge-style{background:rgba(245,197,24,.15);color:var(--gold)}
+form{background:var(--surface);padding:1.2rem;border-radius:10px;margin-bottom:1.5rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.8rem;align-items:end}
+form.full{grid-template-columns:1fr}
+label{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;color:var(--muted)}
+label.full{grid-column:1/-1}
+input,select,textarea{padding:.5rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--card);color:var(--text);font-size:.9rem}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+textarea{resize:vertical;min-height:60px}
+button[type=submit]{padding:.55rem 1.5rem;border:none;border-radius:6px;background:var(--accent);color:#fff;font-size:.9rem;cursor:pointer;grid-column:1/-1;transition:opacity .2s}
+button[type=submit]:hover{opacity:.85}
+.btn-sm{padding:.3rem .7rem;border:none;border-radius:4px;font-size:.78rem;cursor:pointer;margin-right:.3rem}
+.btn-del{background:rgba(255,107,107,.2);color:var(--warn)}
+.btn-del:hover{background:var(--warn);color:#fff}
+.empty{color:var(--muted);font-style:italic;padding:1rem 0}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem;margin-bottom:1.5rem}
+.stat-card{background:var(--surface);border-radius:10px;padding:1.2rem;border-left:4px solid var(--gold)}
+.stat-card h3{color:var(--gold);margin-bottom:.6rem;font-size:1rem}
+.stat-card .big{font-size:1.8rem;font-weight:700;color:var(--ok)}
+.stat-card .detail{font-size:.82rem;color:var(--muted);margin-top:.3rem}
+.temp-log{font-size:.85rem}
+.score-bar{height:8px;border-radius:4px;background:var(--card);overflow:hidden;margin-top:.2rem}
+.score-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--ok),var(--gold))}
+</style>
+</head>
+<body>
+<header>
+<h1>🍺 精酿啤酒管理</h1>
+<span>Craft Brew Toolbox</span>
+</header>
+<nav id="nav">
+<button class="active" data-s="recipes">配方管理</button>
+<button data-s="batches">酿造批次</button>
+<button data-s="fermentation">发酵记录</button>
+<button data-s="tastings">成品评分</button>
+<button data-s="style-avg">风格对比</button>
+</nav>
+<main>
+
+<div class="section visible" id="sec-recipes">
+<h2>配方管理</h2>
+<form id="form-recipe">
+<label>配方名<input name="name" required></label>
+<label>风格<select name="style"><option>IPA</option><option>世涛</option><option>小麦</option><option>比利时</option><option>淡艾尔</option><option>其他</option></select></label>
+<label>麦芽用量(kg)<input type="number" step="0.01" name="malt_kg" required></label>
+<label>酒花用量(g)<input type="number" step="0.1" name="hop_g" required></label>
+<label>酵母类型<input name="yeast" required></label>
+<label>目标OG比重<input type="number" step="0.001" name="target_og" required></label>
+<button type="submit">添加配方</button>
+</form>
+<table><thead><tr><th>ID</th><th>配方名</th><th>风格</th><th>麦芽kg</th><th>酒花g</th><th>酵母</th><th>目标OG</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="tb-recipes"></tbody></table>
+</div>
+
+<div class="section" id="sec-batches">
+<h2>酿造批次</h2>
+<form id="form-batch">
+<label>配方<select name="recipe_id" id="sel-recipe" required></select></label>
+<label>酿造日期<input type="date" name="brew_date" required></label>
+<label>实际产量(升)<input type="number" step="0.1" name="volume_l" required></label>
+<button type="submit">创建批次</button>
+</form>
+<table><thead><tr><th>ID</th><th>配方</th><th>风格</th><th>酿造日期</th><th>产量L</th><th>创建时间</th></tr></thead><tbody id="tb-batches"></tbody></table>
+</div>
+
+<div class="section" id="sec-fermentation">
+<h2>发酵温度记录</h2>
+<form id="form-ferm">
+<label>批次<select name="batch_id" id="sel-batch-ferm" required></select></label>
+<label>当前温度(℃)<input type="number" step="0.1" name="temp_c" required></label>
+<button type="submit">记录温度</button>
+</form>
+<div id="ferm-result" style="margin-bottom:1rem"></div>
+<label style="margin-bottom:1rem">查看批次<select id="sel-ferm-view" style="max-width:300px"><option value="">-- 选择批次查看记录 --</option></select></label>
+<table><thead><tr><th>时间</th><th>温度℃</th><th>风格推荐范围</th><th>状态</th></tr></thead><tbody id="tb-ferm"></tbody></table>
+</div>
+
+<div class="section" id="sec-tastings">
+<h2>成品评分</h2>
+<form id="form-tasting">
+<label>批次<select name="batch_id" id="sel-batch-taste" required></select></label>
+<label>苦度(1-10)<input type="number" min="1" max="10" name="bitterness" required></label>
+<label>香气(1-10)<input type="number" min="1" max="10" name="aroma" required></label>
+<label>口感(1-10)<input type="number" min="1" max="10" name="mouthfeel" required></label>
+<label class="full">总评笔记<textarea name="notes" rows="2"></textarea></label>
+<button type="submit">提交评分</button>
+</form>
+<table><thead><tr><th>批次</th><th>苦度</th><th>香气</th><th>口感</th><th>均分</th><th>笔记</th><th>时间</th></tr></thead><tbody id="tb-tastings"></tbody></table>
+</div>
+
+<div class="section" id="sec-style-avg">
+<h2>风格平均评分对比</h2>
+<div class="stat-grid" id="style-cards"></div>
+</div>
+
+</main>
+
+<script>
+const API='/api';
+const $=s=>document.querySelector(s);
+const $$=s=>document.querySelectorAll(s);
+
+function nav(){
+  const btns=$$('#nav button');
+  btns.forEach(b=>{
+    b.onclick=()=>{
+      btns.forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      $$('.section').forEach(s=>s.classList.remove('visible'));
+      $('#sec-'+b.dataset.s).classList.add('visible');
+      refresh(b.dataset.s);
+    };
+  });
+}
+
+async function api(path,opts={}){
+  const r=await fetch(API+path,{headers:{'Content-Type':'application/json'},...opts});
+  return r.json();
+}
+
+async function loadRecipes(){
+  const data=await api('/recipes');
+  const tb=$('#tb-recipes');
+  if(!data.length){tb.innerHTML='<tr><td colspan="9" class="empty">暂无配方</td></tr>';return data;}
+  tb.innerHTML=data.map(r=>`<tr>
+    <td>${r.id}</td><td>${r.name}</td><td><span class="badge badge-style">${r.style}</span></td>
+    <td>${r.malt_kg}</td><td>${r.hop_g}</td><td>${r.yeast}</td><td>${r.target_og}</td>
+    <td>${r.created_at}</td><td><button class="btn-sm btn-del" onclick="delRecipe(${r.id})">删除</button></td>
+  </tr>`).join('');
+  return data;
+}
+
+async function delRecipe(id){
+  if(!confirm('确定删除该配方？'))return;
+  await api('/recipes/'+id,{method:'DELETE'});
+  loadRecipes();
+}
+
+async function loadBatches(){
+  const [data,recipes]=await Promise.all([api('/batches'),api('/recipes')]);
+  const tb=$('#tb-batches');
+  if(!data.length){tb.innerHTML='<tr><td colspan="6" class="empty">暂无批次</td></tr>';return data;}
+  tb.innerHTML=data.map(b=>`<tr>
+    <td>${b.id}</td><td>${b.recipe_name}</td><td><span class="badge badge-style">${b.style}</span></td>
+    <td>${b.brew_date}</td><td>${b.volume_l}</td><td>${b.created_at}</td>
+  </tr>`).join('');
+
+  const opts=recipes.map(r=>`<option value="${r.id}">${r.name} (${r.style})</option>`).join('');
+  $('#sel-recipe').innerHTML=opts||'<option value="">-- 请先添加配方 --</option>';
+
+  const bopts=data.map(b=>`<option value="${b.id}">#${b.id} ${b.recipe_name} (${b.brew_date})</option>`).join('');
+  $('#sel-batch-ferm').innerHTML=bopts||'<option value="">-- 请先创建批次 --</option>';
+  $('#sel-batch-taste').innerHTML=bopts||'<option value="">-- 请先创建批次 --</option>';
+  $('#sel-ferm-view').innerHTML='<option value="">-- 选择批次查看记录 --</option>'+bopts;
+  return data;
+}
+
+async function loadFermLogs(batchId){
+  if(!batchId){$('#tb-ferm').innerHTML='';return;}
+  const data=await api('/fermentation?batch_id='+batchId);
+  const tb=$('#tb-ferm');
+  if(!data.length){tb.innerHTML='<tr><td colspan="4" class="empty">暂无记录</td></tr>';return;}
+  tb.innerHTML=data.map(f=>{
+    const ok=f.in_range;
+    return `<tr>
+      <td>${f.logged_at}</td><td>${f.temp_c}</td>
+      <td>${f.min_temp}℃ ~ ${f.max_temp}℃</td>
+      <td><span class="badge ${ok?'badge-ok':'badge-warn'}">${ok?'正常':'⚠ 超出范围'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadTastings(){
+  const data=await api('/tastings');
+  const tb=$('#tb-tastings');
+  if(!data.length){tb.innerHTML='<tr><td colspan="7" class="empty">暂无评分</td></tr>';return;}
+  tb.innerHTML=data.map(t=>{
+    const pct=((t.avg_score||0)/10*100).toFixed(0);
+    return `<tr>
+      <td>${t.batch_label||'#'+t.batch_id}</td>
+      <td>${t.bitterness}</td><td>${t.aroma}</td><td>${t.mouthfeel}</td>
+      <td>${t.avg_score.toFixed(1)}<div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div></td>
+      <td>${t.notes||'-'}</td><td>${t.created_at}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function loadStyleAvg(){
+  const data=await api('/style-avg');
+  const c=$('#style-cards');
+  if(!data.length){c.innerHTML='<p class="empty">暂无数据</p>';return;}
+  c.innerHTML=data.map(s=>{
+    if(s.count===0)return `<div class="stat-card"><h3>${s.style}</h3><div class="detail">暂无评分数据</div></div>`;
+    const pct=(s.avg_overall/10*100).toFixed(0);
+    return `<div class="stat-card">
+      <h3>${s.style}</h3>
+      <div class="big">${s.avg_overall.toFixed(1)}<span style="font-size:.9rem;color:var(--muted)"> / 10</span></div>
+      <div class="score-bar"><div class="score-fill" style="width:${pct}%"></div></div>
+      <div class="detail">苦度 ${s.avg_bitterness.toFixed(1)} · 香气 ${s.avg_aroma.toFixed(1)} · 口感 ${s.avg_mouthfeel.toFixed(1)} · ${s.count} 批次</div>
+    </div>`;
+  }).join('');
+}
+
+function refresh(section){
+  switch(section){
+    case 'recipes':loadRecipes();break;
+    case 'batches':loadBatches();break;
+    case 'fermentation':loadBatches();break;
+    case 'tastings':loadTastings();loadBatches();break;
+    case 'style-avg':loadStyleAvg();break;
+  }
+}
+
+function forms(){
+  $('#form-recipe').onsubmit=async e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target);
+    const body=Object.fromEntries(fd);
+    body.malt_kg=parseFloat(body.malt_kg);
+    body.hop_g=parseFloat(body.hop_g);
+    body.target_og=parseFloat(body.target_og);
+    await api('/recipes',{method:'POST',body:JSON.stringify(body)});
+    e.target.reset();
+    loadRecipes();
+  };
+
+  $('#form-batch').onsubmit=async e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target);
+    const body=Object.fromEntries(fd);
+    body.recipe_id=parseInt(body.recipe_id);
+    body.volume_l=parseFloat(body.volume_l);
+    await api('/batches',{method:'POST',body:JSON.stringify(body)});
+    e.target.reset();
+    loadBatches();
+  };
+
+  $('#form-ferm').onsubmit=async e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target);
+    const body=Object.fromEntries(fd);
+    body.batch_id=parseInt(body.batch_id);
+    body.temp_c=parseFloat(body.temp_c);
+    const res=await api('/fermentation',{method:'POST',body:JSON.stringify(body)});
+    const ok=res.in_range;
+    $('#ferm-result').innerHTML=ok
+      ?`<span class="badge badge-ok">✓ 温度正常 (${res.min_temp}℃~${res.max_temp}℃)</span>`
+      :`<span class="badge badge-warn">⚠ 温度超出 ${res.style} 推荐范围 (${res.min_temp}℃~${res.max_temp}℃)！</span>`;
+    e.target.reset();
+    const viewId=$('#sel-ferm-view').value;
+    if(viewId)loadFermLogs(viewId);
+  };
+
+  $('#form-tasting').onsubmit=async e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target);
+    const body=Object.fromEntries(fd);
+    body.batch_id=parseInt(body.batch_id);
+    body.bitterness=parseInt(body.bitterness);
+    body.aroma=parseInt(body.aroma);
+    body.mouthfeel=parseInt(body.mouthfeel);
+    await api('/tastings',{method:'POST',body:JSON.stringify(body)});
+    e.target.reset();
+    loadTastings();
+  };
+
+  $('#sel-ferm-view').onchange=e=>loadFermLogs(e.target.value);
+}
+
+nav();
+forms();
+loadRecipes();
+loadBatches();
+</script>
+</body>
+</html>
